@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Letter Bloom — a word game of gardens and chains</title>
+<style>
+  :root {
+    --soil: #fdf8ec;
+    --leaf: #2e5e3a;
+    --leaf-dark: #1f4229;
+    --petal: #e86a92;
+    --petal-soft: #fbe3ec;
+    --sun: #f4b942;
+    --ink: #26332a;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    background: var(--soil);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 18px 12px 30px;
+  }
+  #app { width: 880px; max-width: 96vw; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ---------- start screen ---------- */
+  .title {
+    text-align: center;
+    font-size: 58px;
+    color: var(--leaf-dark);
+    letter-spacing: 1px;
+    margin-top: 10px;
+  }
+  .title .bloom { color: var(--petal); }
+  .tagline { text-align: center; font-size: 19px; color: var(--leaf); margin: 6px 0 18px; }
+  .panel {
+    background: var(--card);
+    border: 3px solid var(--leaf);
+    border-radius: 18px;
+    padding: 20px 26px;
+    box-shadow: 0 6px 0 rgba(46, 94, 58, 0.18);
+  }
+  .panel h2 { color: var(--leaf-dark); font-size: 24px; margin-bottom: 10px; }
+  .panel ul { margin-left: 22px; font-size: 17px; line-height: 1.55; }
+  .panel li b { color: var(--leaf-dark); }
+  .score-table { margin: 10px 0 4px; font-size: 16px; }
+  .score-table span {
+    display: inline-block; background: var(--petal-soft); border: 2px solid var(--petal);
+    border-radius: 999px; padding: 2px 12px; margin: 2px 3px; font-weight: 600;
+  }
+  .garden-chips { text-align: center; margin: 16px 0 4px; }
+  .garden-chips span {
+    display: inline-block; background: #e7f2e4; border: 2px solid var(--leaf);
+    color: var(--leaf-dark); border-radius: 10px; padding: 5px 14px; margin: 3px;
+    font-size: 18px; font-weight: 700; letter-spacing: 3px;
+  }
+  .big-btn {
+    display: block; margin: 20px auto 4px; background: var(--petal); color: #fff;
+    border: none; border-radius: 999px; font-size: 24px; font-weight: 700;
+    padding: 13px 52px; cursor: pointer; box-shadow: 0 5px 0 #b84a6e;
+  }
+  .big-btn:hover { filter: brightness(1.06); }
+  .big-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #b84a6e; }
+
+  /* ---------- play screen ---------- */
+  .hud {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; margin-bottom: 12px;
+  }
+  .hud .box {
+    background: var(--card); border: 2px solid var(--leaf); border-radius: 12px;
+    padding: 7px 14px; font-size: 17px; font-weight: 600; color: var(--leaf-dark);
+  }
+  .hud .box.grow { flex: 1; }
+  .hud .val { color: var(--petal); font-size: 20px; }
+  #timerWrap { height: 14px; background: #e5dcc4; border-radius: 999px; overflow: hidden; margin-bottom: 14px; }
+  #timerBar { height: 100%; width: 100%; background: var(--leaf); transition: width 0.3s linear; }
+  #timerBar.low { background: var(--petal); }
+  .seed-label { text-align: center; font-size: 17px; color: var(--leaf); margin-bottom: 6px; }
+  .seed-label b { letter-spacing: 4px; color: var(--leaf-dark); font-size: 20px; }
+  #currentWord {
+    min-height: 58px; text-align: center; font-size: 40px; font-weight: 800;
+    letter-spacing: 6px; color: var(--leaf-dark);
+  }
+  #currentWord .placeholder { font-size: 19px; letter-spacing: 1px; color: #9db3a2; font-weight: 500; }
+  #tiles { display: flex; justify-content: center; gap: 10px; margin: 8px 0 14px; }
+  .tile {
+    width: 74px; height: 84px; border-radius: 14px; border: 3px solid var(--leaf-dark);
+    background: linear-gradient(180deg, #fffdf6, #f3e9cd);
+    font-size: 38px; font-weight: 800; color: var(--leaf-dark); cursor: pointer;
+    box-shadow: 0 4px 0 rgba(31, 66, 41, 0.35);
+  }
+  .tile:hover:not(:disabled) { transform: translateY(-2px); }
+  .tile:disabled { opacity: 0.28; box-shadow: none; cursor: default; }
+  .controls { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .ctl {
+    border-radius: 999px; border: 2px solid var(--leaf-dark); background: var(--card);
+    color: var(--leaf-dark); font-size: 17px; font-weight: 700; padding: 9px 22px; cursor: pointer;
+  }
+  .ctl.primary { background: var(--leaf); color: #fff; }
+  .ctl:hover { filter: brightness(1.05); }
+  #message { min-height: 28px; text-align: center; font-size: 18px; font-weight: 600; color: var(--leaf-dark); }
+  #message.good { color: var(--leaf); }
+  #message.bad { color: #c2436b; }
+  #message.bonus { color: #b97f14; }
+  .found-panel {
+    background: var(--card); border: 2px solid var(--leaf); border-radius: 14px;
+    padding: 12px 16px; margin-top: 10px;
+  }
+  .found-panel h3 { color: var(--leaf-dark); font-size: 17px; margin-bottom: 8px; }
+  .found-words { display: flex; flex-wrap: wrap; gap: 6px; }
+  .found-words span {
+    background: #e7f2e4; border-radius: 8px; padding: 3px 10px; font-size: 15px; font-weight: 600;
+  }
+  .found-words span.seed-word { background: var(--petal-soft); border: 2px solid var(--petal); }
+
+  /* ---------- bloom overlay ---------- */
+  #bloomOverlay {
+    display: none; position: fixed; inset: 0; z-index: 20;
+    background: rgba(253, 248, 236, 0.88);
+    align-items: center; justify-content: center; flex-direction: column;
+  }
+  #bloomOverlay.show { display: flex; }
+  #bloomOverlay .flower { font-size: 110px; animation: pop 0.5s ease-out; }
+  #bloomOverlay .bloom-word { font-size: 64px; font-weight: 900; color: var(--petal); letter-spacing: 3px; }
+  #bloomOverlay .bloom-sub { font-size: 23px; color: var(--leaf-dark); font-weight: 700; margin-top: 6px; }
+  @keyframes pop { 0% { transform: scale(0.3); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+  /* ---------- game over ---------- */
+  .final-score { text-align: center; font-size: 30px; color: var(--leaf-dark); margin: 8px 0 14px; }
+  .final-score .val { color: var(--petal); font-size: 44px; font-weight: 900; }
+  .result-row {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 2px dashed #cfe0cb; padding: 9px 4px; font-size: 19px;
+  }
+  .result-row:last-child { border-bottom: none; }
+  .result-row .seed { font-weight: 800; letter-spacing: 3px; color: var(--leaf-dark); }
+  .result-row .status { font-weight: 700; }
+  .status.bloomed { color: var(--petal); }
+  .status.plain { color: #7d8f80; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ======================= START ======================= -->
+  <section id="startScreen" class="screen active">
+    <h1 class="title">Letter <span class="bloom">Bloom</span> 🌸</h1>
+    <p class="tagline">Grow words from seed letters. Chain them. Make the garden bloom.</p>
+    <div class="panel">
+      <h2>How to play</h2>
+      <ul>
+        <li>🌱 You visit <b>5 gardens</b>. Each garden grows from one <b>6-letter seed word</b> and you get <b>75 seconds</b> per garden.</li>
+        <li>🔤 <b>Tap the letter tiles</b> (or <b>type</b> on your keyboard) to build a word of <b>3 or more letters</b>. Each tile can be used only as many times as its letter appears in the seed word. Press <b>Enter</b> or hit <b>Submit</b> to plant it.</li>
+        <li>⭐ Longer words score more:</li>
+      </ul>
+      <p class="score-table">
+        <span>3 letters = 10</span><span>4 letters = 20</span><span>5 letters = 35</span><span>6 letters = 60</span>
+      </p>
+      <ul>
+        <li>🔗 <b>CHAIN COMBO — the twist:</b> if your new word <b>starts with the same letter</b> as your previous word, the chain grows and every link adds <b>+10 bonus points</b>. Start with a different letter and the chain resets.</li>
+        <li>🌼 <b>BLOOM:</b> spell the garden's whole <b>seed word</b> itself for <b>+50 points</b> and <b>+5 bonus seconds</b> carried into the next garden — and the garden blooms open!</li>
+        <li>💡 <b>Hint</b> costs 15 points and reveals a word still hiding in the garden. <b>Shuffle</b> is free and rearranges the tiles.</li>
+        <li>⌛ When the clock runs out, you move to the next garden. After the fifth garden, your harvest is counted.</li>
+      </ul>
+      <div class="garden-chips">
+        <span>PLANET</span><span>GARDEN</span><span>MASTER</span><span>ORANGE</span><span>BRIDGE</span>
+      </div>
+      <button class="big-btn" id="startBtn">Start planting 🌷</button>
+    </div>
+  </section>
+
+  <!-- ======================= PLAY ======================= -->
+  <section id="playScreen" class="screen">
+    <div class="hud">
+      <div class="box">🌻 Garden <span class="val" id="hudGarden">1 / 5</span></div>
+      <div class="box">⭐ Score <span class="val" id="hudScore">0</span></div>
+      <div class="box">🔗 Chain <span class="val" id="hudChain">—</span></div>
+      <div class="box grow">⏱ Time <span class="val" id="hudTime">75</span>s</div>
+    </div>
+    <div id="timerWrap"><div id="timerBar"></div></div>
+    <p class="seed-label">Seed word: <b id="seedLabel">PLANET</b> — spell it to BLOOM 🌼</p>
+    <div id="currentWord"><span class="placeholder">tap tiles or type to build a word…</span></div>
+    <div id="tiles"></div>
+    <div class="controls">
+      <button class="ctl primary" id="submitBtn">✔ Submit (Enter)</button>
+      <button class="ctl" id="clearBtn">⌫ Clear</button>
+      <button class="ctl" id="shuffleBtn">🔀 Shuffle (free)</button>
+      <button class="ctl" id="hintBtn">💡 Hint (−15)</button>
+    </div>
+    <p id="message"></p>
+    <div class="found-panel">
+      <h3>🌿 Words you have grown in this garden: <span id="foundCount">0</span></h3>
+      <div class="found-words" id="foundWords"></div>
+    </div>
+  </section>
+
+  <!-- ======================= GAME OVER ======================= -->
+  <section id="overScreen" class="screen">
+    <h1 class="title">Harvest <span class="bloom">Time</span> 🌻</h1>
+    <p class="final-score">Final score: <span class="val" id="finalScore">0</span></p>
+    <div class="panel">
+      <h2>Your gardens</h2>
+      <div id="results"></div>
+      <button class="big-btn" id="againBtn">Play again 🌷</button>
+    </div>
+  </section>
+
+</div>
+
+<!-- ======================= BLOOM OVERLAY ======================= -->
+<div id="bloomOverlay">
+  <div class="flower">🌼</div>
+  <div class="bloom-word">BLOOM!</div>
+  <div class="bloom-sub" id="bloomSub">+50 points · +5s carried to the next garden</div>
+</div>
+
+<script>
+'use strict';
+
+/* ---------------- the five gardens and their dictionaries ---------------- */
+const GARDENS = [
+  { seed: 'PLANET', words: ['PLANET','PLANE','PLANT','PANEL','PLATE','PETAL','PLEAT','LEANT','PLAN','PANT','LEAN','LEAP','PALE','LANE','LATE','TALE','TEAL','NEAT','PLEA','PEAL','TAPE','PEAT','LENT','PELT','ANTE','PAN','PEN','PET','NET','TEN','TEA','LAP','TAP','PAL','ANT'] },
+  { seed: 'GARDEN', words: ['GARDEN','GANDER','DANGER','RANGED','GRAND','GRADE','ANGER','RANGE','AGED','DEAN','DARE','DEAR','READ','DARN','DRAG','GEAR','RAGE','EARN','NEAR','REND','GAD','RAG','AGE','EAR','ERA','RED','DEN','END','AND','RAN'] },
+  { seed: 'MASTER', words: ['MASTER','STREAM','STEAM','SMART','TEAMS','MATES','RATES','TEARS','STARE','TAMER','ASTER','MARS','MARE','SEAM','SAME','TEAM','TEAR','TARE','RATE','REST','STAR','ARTS','MART','MAST','EAST','EATS','SEAT','MEAT','MATE','STEM','REAM','RAMS'] },
+  { seed: 'ORANGE', words: ['ORANGE','GONER','ANGER','RANGE','GROAN','ORGAN','GENOA','GORE','GONE','GEAR','OGRE','ROAN','RAGE','NEAR','EARN','AERO','GOER','EON','NOR','EGO','AGE','EAR','ERA','ONE','ORE','RAG','RAN','NAG','OAR','AGO'] },
+  { seed: 'BRIDGE', words: ['BRIDGE','BRIDE','RIDGE','BRIG','BIDE','BIRD','DIRE','RIDE','GRID','GIRD','BRED','BERG','DREG','GIBE','BIER','RIG','DIG','BIG','BEG','BED','RED','RID','DIE','ERG','BID','RIB'] },
+];
+
+const POINTS = { 3: 10, 4: 20, 5: 35, 6: 60 };
+const GARDEN_SECONDS = 75;
+const BLOOM_POINTS = 50;
+const BLOOM_CARRY_SECONDS = 5;
+const HINT_COST = 15;
+
+/* ---------------- state ---------------- */
+let gardenIndex = 0;
+let score = 0;
+let tiles = [];            // [{ id, letter, used }]
+let picked = [];           // tile ids, in the order they were tapped
+let found = new Set();     // words accepted in the current garden
+let lastFirstLetter = null;
+let chainLength = 0;       // consecutive accepted words sharing a first letter
+let timeLeft = GARDEN_SECONDS;
+let gardenTimeTotal = GARDEN_SECONDS;
+let carrySeconds = 0;
+let timerId = null;
+let paused = false;
+let results = [];          // per garden: { seed, bloomed, words }
+
+const $ = (id) => document.getElementById(id);
+
+/* ---------------- screens ---------------- */
+function showScreen(id) {
+  for (const el of document.querySelectorAll('.screen')) el.classList.remove('active');
+  $(id).classList.add('active');
+}
+
+/* ---------------- garden setup ---------------- */
+function startGame() {
+  score = 0;
+  results = [];
+  carrySeconds = 0;
+  startGarden(0);
+  showScreen('playScreen');
+}
+
+function startGarden(index) {
+  gardenIndex = index;
+  const garden = GARDENS[index];
+  found = new Set();
+  lastFirstLetter = null;
+  chainLength = 0;
+  picked = [];
+  tiles = garden.seed.split('').map((letter, i) => ({ id: i, letter, used: false }));
+  gardenTimeTotal = GARDEN_SECONDS + carrySeconds;
+  timeLeft = gardenTimeTotal;
+  carrySeconds = 0;
+  $('seedLabel').textContent = garden.seed;
+  setMessage('', '');
+  renderAll();
+  restartTimer();
+}
+
+function restartTimer() {
+  if (timerId !== null) clearInterval(timerId);
+  timerId = setInterval(() => {
+    if (paused) return;
+    timeLeft -= 1;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      renderHud();
+      endGarden(false);
+      return;
+    }
+    renderHud();
+  }, 1000);
+}
+
+/* ---------------- rendering ---------------- */
+function currentWord() {
+  return picked.map((id) => tiles[id].letter).join('');
+}
+
+function renderAll() {
+  renderHud();
+  renderTiles();
+  renderCurrent();
+  renderFound();
+}
+
+function renderHud() {
+  $('hudGarden').textContent = (gardenIndex + 1) + ' / ' + GARDENS.length;
+  $('hudScore').textContent = score;
+  $('hudChain').textContent = chainLength >= 2 ? '×' + chainLength : '—';
+  $('hudTime').textContent = timeLeft;
+  const bar = $('timerBar');
+  bar.style.width = Math.max(0, (timeLeft / gardenTimeTotal) * 100) + '%';
+  bar.classList.toggle('low', timeLeft <= 15);
+}
+
+function renderTiles() {
+  const wrap = $('tiles');
+  wrap.innerHTML = '';
+  for (const tile of tiles) {
+    const btn = document.createElement('button');
+    btn.className = 'tile';
+    btn.textContent = tile.letter;
+    btn.disabled = tile.used;
+    btn.addEventListener('click', () => pickTile(tile.id));
+    wrap.appendChild(btn);
+  }
+}
+
+function renderCurrent() {
+  const word = currentWord();
+  $('currentWord').innerHTML = word === ''
+    ? '<span class="placeholder">tap tiles or type to build a word…</span>'
+    : word;
+}
+
+function renderFound() {
+  $('foundCount').textContent = found.size;
+  const wrap = $('foundWords');
+  wrap.innerHTML = '';
+  for (const word of [...found].sort()) {
+    const chip = document.createElement('span');
+    chip.textContent = word;
+    if (word === GARDENS[gardenIndex].seed) chip.className = 'seed-word';
+    wrap.appendChild(chip);
+  }
+}
+
+function setMessage(text, kind) {
+  const el = $('message');
+  el.textContent = text;
+  el.className = kind || '';
+}
+
+/* ---------------- input ---------------- */
+function pickTile(id) {
+  const tile = tiles[id];
+  if (!tile || tile.used || paused) return;
+  tile.used = true;
+  picked.push(id);
+  renderTiles();
+  renderCurrent();
+}
+
+function unpickLast() {
+  const id = picked.pop();
+  if (id !== undefined) tiles[id].used = false;
+  renderTiles();
+  renderCurrent();
+}
+
+function clearWord() {
+  for (const id of picked) tiles[id].used = false;
+  picked = [];
+  renderTiles();
+  renderCurrent();
+}
+
+document.addEventListener('keydown', (event) => {
+  if (!$('playScreen').classList.contains('active') || paused) return;
+  if (event.key === 'Enter') { submitWord(); return; }
+  if (event.key === 'Backspace') { event.preventDefault(); unpickLast(); return; }
+  if (/^[a-zA-Z]$/.test(event.key)) {
+    const letter = event.key.toUpperCase();
+    const tile = tiles.find((t) => t.letter === letter && !t.used);
+    if (tile) pickTile(tile.id);
+  }
+});
+
+/* ---------------- the wordplay ---------------- */
+function submitWord() {
+  if (paused) return;
+  const garden = GARDENS[gardenIndex];
+  const word = currentWord();
+  if (word.length < 3) {
+    setMessage('Words need at least 3 letters.', 'bad');
+    return;
+  }
+  if (!garden.words.includes(word)) {
+    setMessage(word + ' is not hiding in this garden. Try another!', 'bad');
+    clearWord();
+    return;
+  }
+  if (found.has(word)) {
+    setMessage('You already grew ' + word + '.', 'bad');
+    clearWord();
+    return;
+  }
+
+  found.add(word);
+  let gained = POINTS[word.length];
+
+  // Chain Combo: same starting letter as the previous accepted word.
+  let chainNote = '';
+  if (lastFirstLetter !== null && word[0] === lastFirstLetter) {
+    chainLength += 1;
+    const bonus = (chainLength - 1) * 10;
+    gained += bonus;
+    chainNote = ' 🔗 Chain ×' + chainLength + ' (+' + bonus + ')';
+  } else {
+    chainLength = 1;
+  }
+  lastFirstLetter = word[0];
+  score += gained;
+  clearWord();
+  renderAll();
+
+  if (word === garden.seed) {
+    bloom();
+    return;
+  }
+  setMessage('🌱 ' + word + ' planted! +' + gained + ' points.' + chainNote, 'good');
+}
+
+function bloom() {
+  score += BLOOM_POINTS;
+  carrySeconds = BLOOM_CARRY_SECONDS;
+  renderHud();
+  setMessage('', '');
+  paused = true;
+  $('bloomSub').textContent = '+' + BLOOM_POINTS + ' points · +' + BLOOM_CARRY_SECONDS + 's carried to the next garden';
+  $('bloomOverlay').classList.add('show');
+  setTimeout(() => {
+    $('bloomOverlay').classList.remove('show');
+    paused = false;
+    endGarden(true);
+  }, 2400);
+}
+
+function endGarden(bloomed) {
+  results.push({ seed: GARDENS[gardenIndex].seed, bloomed, words: found.size });
+  if (timerId !== null) { clearInterval(timerId); timerId = null; }
+  if (gardenIndex + 1 < GARDENS.length) {
+    startGarden(gardenIndex + 1);
+  } else {
+    gameOver();
+  }
+}
+
+function gameOver() {
+  $('finalScore').textContent = score;
+  const wrap = $('results');
+  wrap.innerHTML = '';
+  for (const r of results) {
+    const row = document.createElement('div');
+    row.className = 'result-row';
+    const status = r.bloomed
+      ? '<span class="status bloomed">🌼 BLOOMED</span>'
+      : '<span class="status plain">🌿 not bloomed</span>';
+    row.innerHTML = '<span class="seed">' + r.seed + '</span>' +
+      '<span>' + r.words + (r.words === 1 ? ' word' : ' words') + ' grown</span>' + status;
+    wrap.appendChild(row);
+  }
+  showScreen('overScreen');
+}
+
+/* ---------------- helpers ---------------- */
+$('shuffleBtn').addEventListener('click', () => {
+  // Fisher–Yates shuffle of the tile order; picked letters stay picked.
+  for (let i = tiles.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+  }
+  tiles.forEach((tile, i) => { tile.id = i; });
+  picked = tiles.filter((t) => t.used).map((t) => t.id);
+  // Keep the built word's letter order stable by re-picking in display order is
+  // confusing mid-word, so shuffling simply clears the half-built word.
+  clearWord();
+  setMessage('Tiles shuffled — no charge. 🔀', '');
+});
+
+$('hintBtn').addEventListener('click', () => {
+  const garden = GARDENS[gardenIndex];
+  const hidden = garden.words.filter((w) => !found.has(w));
+  if (hidden.length === 0) { setMessage('Every word in this garden is already grown!', 'good'); return; }
+  if (score < HINT_COST) { setMessage('A hint costs ' + HINT_COST + ' points — grow a word first!', 'bad'); return; }
+  score -= HINT_COST;
+  const word = hidden[Math.floor(Math.random() * hidden.length)];
+  renderHud();
+  setMessage('💡 Hint (−' + HINT_COST + '): ' + word + ' is hiding in this garden.', 'bonus');
+});
+
+$('clearBtn').addEventListener('click', clearWord);
+$('submitBtn').addEventListener('click', submitWord);
+$('startBtn').addEventListener('click', startGame);
+$('againBtn').addEventListener('click', startGame);
+</script>
+</body>
+</html>
